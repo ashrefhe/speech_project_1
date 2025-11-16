@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speech AI Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 2rem;
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2rem;
+            max-width: 1200px;
+            justify-content: center;
+        }
+        
+        .card {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.2);
+            width: 100%;
+            max-width: 500px;
+            transition: transform 0.3s;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        h2 {
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: #fff;
+            padding: 1rem 2rem;
+            border-radius: 0.8rem;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+            margin-top: 1rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+        
+        button:disabled {
+            background: #6b7280;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        
+        button.recording {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(0.98); }
+        }
+        
+        textarea {
+            width: 100%;
+            border-radius: 0.8rem;
+            border: 2px solid rgba(255,255,255,0.3);
+            padding: 1rem;
+            margin-top: 1rem;
+            font-size: 1rem;
+            background: rgba(255,255,255,0.9);
+            color: #333;
+            resize: vertical;
+            font-family: inherit;
+        }
+        
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .result {
+            background: rgba(0,0,0,0.4);
+            color: #10b981;
+            border-radius: 0.8rem;
+            padding: 1rem;
+            margin-top: 1rem;
+            min-height: 4rem;
+            white-space: pre-wrap;
+            font-size: 1rem;
+            line-height: 1.6;
+            border: 2px solid rgba(16, 185, 129, 0.3);
+        }
+        
+        .result.error {
+            color: #ef4444;
+            border-color: rgba(239, 68, 68, 0.3);
+        }
+        
+        .result.loading {
+            color: #fbbf24;
+            border-color: rgba(251, 191, 36, 0.3);
+        }
+        
+        .result.empty {
+            color: #9ca3af;
+            font-style: italic;
+        }
+        
+        audio {
+            width: 100%;
+            margin-top: 1rem;
+            border-radius: 0.8rem;
+            filter: hue-rotate(220deg);
+        }
+        
+        .status {
+            font-size: 0.9rem;
+            color: rgba(255,255,255,0.8);
+            margin-top: 0.5rem;
+            text-align: center;
+            min-height: 1.5rem;
+        }
+        
+        .timer {
+            font-size: 2rem;
+            font-weight: bold;
+            text-align: center;
+            margin: 1rem 0;
+            color: #fbbf24;
+            font-variant-numeric: tabular-nums;
+        }
+        
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .card {
+                padding: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>🎯 Assistant Vocal IA</h1>
+    
+    <div class="container">
+        <!-- AUDIO -> TEXTE -->
+        <div class="card">
+            <h2>🎤 Parler → Texte</h2>
+            <p style="opacity: 0.9; margin-bottom: 1rem;">
+                Enregistrement en WAV 16kHz (format optimal pour Azure)
+            </p>
+
+            <button id="recBtn">🎙️ Commencer l'enregistrement</button>
+            
+            <div class="timer" id="timer" style="display: none;">00:00</div>
+            <div class="status" id="recStatus"></div>
+
+            <div class="result empty" id="sttResult">
+                Attendez les résultats...
+            </div>
+        </div>
+
+        <!-- TEXTE -> AUDIO -->
+        <div class="card">
+            <h2>🗣️ Texte → Voix</h2>
+            <p style="opacity: 0.9; margin-bottom: 1rem;">
+                Entrez du texte pour le convertir en voix synthétique.
+            </p>
+            
+            <textarea 
+                id="ttsInput" 
+                rows="4" 
+                placeholder="Bonjour ! Ceci est une synthèse vocale générée par intelligence artificielle."
+            ></textarea>
+            
+            <button id="ttsBtn">🔊 Générer la voix</button>
+
+            <audio id="ttsAudio" controls style="margin-top: 1rem;"></audio>
+        </div>
+    </div>
+
+    <script>
+        // ----------- AUDIO -> TEXTE (Enregistrement en WAV) -----------
+        let audioContext;
+        let mediaStream;
+        let processor;
+        let audioChunks = [];
+        let isRecording = false;
+        let recordingStartTime;
+        let timerInterval;
+        
+        const recBtn = document.getElementById("recBtn");
+        const sttResult = document.getElementById("sttResult");
+        const recStatus = document.getElementById("recStatus");
+        const timer = document.getElementById("timer");
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function startTimer() {
+            recordingStartTime = Date.now();
+            timer.style.display = 'block';
+            timerInterval = setInterval(() => {
+                const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+                timer.textContent = formatTime(elapsed);
+            }, 100);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            timer.style.display = 'none';
+        }
+
+        // Fonction pour convertir les données audio en WAV
+        function encodeWAV(samples, sampleRate) {
+            const buffer = new ArrayBuffer(44 + samples.length * 2);
+            const view = new DataView(buffer);
+
+            // En-tête WAV
+            const writeString = (offset, string) => {
+                for (let i = 0; i < string.length; i++) {
+                    view.setUint8(offset + i, string.charCodeAt(i));
+                }
+            };
+
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + samples.length * 2, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true); // Taille du format
+            view.setUint16(20, 1, true); // Format PCM
+            view.setUint16(22, 1, true); // Mono
+            view.setUint32(24, sampleRate, true); // Sample rate
+            view.setUint32(28, sampleRate * 2, true); // Byte rate
+            view.setUint16(32, 2, true); // Block align
+            view.setUint16(34, 16, true); // Bits per sample
+            writeString(36, 'data');
+            view.setUint32(40, samples.length * 2, true);
+
+            // Données audio
+            let offset = 44;
+            for (let i = 0; i < samples.length; i++) {
+                const s = Math.max(-1, Math.min(1, samples[i]));
+                view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+                offset += 2;
+            }
+
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        recBtn.addEventListener("click", async () => {
+            if (!isRecording) {
+                try {
+                    // Démarrer l'enregistrement
+                    audioChunks = [];
+                    
+                    mediaStream = await navigator.mediaDevices.getUserMedia({ 
+                        audio: {
+                            channelCount: 1,
+                            sampleRate: 16000,
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            autoGainControl: true
+                        } 
+                    });
+                    
+                    // Créer le contexte audio
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                    const source = audioContext.createMediaStreamSource(mediaStream);
+                    
+                    // Créer un ScriptProcessor pour capturer les données
+                    const bufferSize = 4096;
+                    processor = audioContext.createScriptProcessor(bufferSize, 1, 1);
+                    
+                    processor.onaudioprocess = (e) => {
+                        if (isRecording) {
+                            const channelData = e.inputBuffer.getChannelData(0);
+                            audioChunks.push(new Float32Array(channelData));
+                        }
+                    };
+                    
+                    source.connect(processor);
+                    processor.connect(audioContext.destination);
+                    
+                    isRecording = true;
+                    recBtn.textContent = "⏹️ Arrêter l'enregistrement";
+                    recBtn.classList.add("recording");
+                    recStatus.textContent = "🔴 Parlez maintenant...";
+                    sttResult.textContent = "🎤 En cours d'enregistrement...";
+                    sttResult.className = "result loading";
+                    startTimer();
+                    
+                } catch (error) {
+                    console.error("❌ Erreur microphone:", error);
+                    alert("Impossible d'accéder au microphone: " + error.message);
+                    recStatus.textContent = "";
+                }
+                
+            } else {
+                // Stopper l'enregistrement
+                isRecording = false;
+                stopTimer();
+                
+                recBtn.textContent = "🎙️ Commencer l'enregistrement";
+                recBtn.classList.remove("recording");
+                recStatus.textContent = "⏳ Traitement...";
+                recBtn.disabled = true;
+                
+                // Arrêter tous les tracks
+                if (mediaStream) {
+                    mediaStream.getTracks().forEach(track => track.stop());
+                }
+                
+                if (processor) {
+                    processor.disconnect();
+                    processor = null;
+                }
+                
+                if (audioContext) {
+                    audioContext.close();
+                }
+                
+                // Combiner tous les chunks
+                const totalLength = audioChunks.reduce((acc, chunk) => acc + chunk.length, 0);
+                const combinedAudio = new Float32Array(totalLength);
+                let offset = 0;
+                for (const chunk of audioChunks) {
+                    combinedAudio.set(chunk, offset);
+                    offset += chunk.length;
+                }
+                
+                console.log(`📦 Audio capturé: ${combinedAudio.length} samples à 16kHz`);
+                
+                if (combinedAudio.length < 16000) {
+                    sttResult.textContent = "⚠️ Enregistrement trop court. Parlez au moins 2 secondes.";
+                    sttResult.className = "result error";
+                    recStatus.textContent = "";
+                    recBtn.disabled = false;
+                    return;
+                }
+                
+                // Encoder en WAV
+                const wavBlob = encodeWAV(combinedAudio, 16000);
+                console.log(`📦 WAV blob: ${wavBlob.size} bytes`);
+                
+                const formData = new FormData();
+                formData.append("audio", wavBlob, "enregistrement.wav");
+
+                sttResult.textContent = "⏳ Transcription en cours...";
+                sttResult.className = "result loading";
+                recStatus.textContent = "📡 Envoi vers Azure...";
+
+                try {
+                    const resp = await fetch("/stt", {
+                        method: "POST",
+                        body: formData
+                    });
+                    
+                    const data = await resp.json();
+                    
+                    if (resp.ok && data.text) {
+                        sttResult.textContent = data.text;
+                        sttResult.className = "result";
+                        recStatus.textContent = "✅ Transcription réussie !";
+                    } else {
+                        sttResult.textContent = "⚠️ " + (data.error || "Erreur inconnue");
+                        sttResult.className = "result error";
+                        recStatus.textContent = "Essayez de parler plus fort ou plus longtemps";
+                    }
+                } catch (error) {
+                    console.error("❌ Erreur fetch:", error);
+                    sttResult.textContent = "❌ Erreur de connexion: " + error.message;
+                    sttResult.className = "result error";
+                    recStatus.textContent = "Vérifiez que le serveur est lancé";
+                } finally {
+                    recBtn.disabled = false;
+                }
+            }
+        });
+
+        // ----------- TEXTE -> AUDIO -----------
+        const ttsBtn = document.getElementById("ttsBtn");
+        const ttsInput = document.getElementById("ttsInput");
+        const ttsAudio = document.getElementById("ttsAudio");
+
+        ttsBtn.addEventListener("click", async () => {
+            const text = ttsInput.value.trim();
+            if (!text) {
+                alert("⚠️ Veuillez entrer du texte");
+                return;
+            }
+
+            ttsBtn.disabled = true;
+            ttsBtn.textContent = "⏳ Génération en cours...";
+
+            try {
+                const resp = await fetch("/tts", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text })
+                });
+
+                if (!resp.ok) {
+                    const error = await resp.json();
+                    alert("❌ Erreur TTS: " + (error.error || "Inconnue"));
+                    return;
+                }
+
+                const audioBlob = await resp.blob();
+                const audioUrl = URL.createObjectURL(audioBlob);
+                ttsAudio.src = audioUrl;
+                ttsAudio.play();
+                
+            } catch (error) {
+                console.error("❌ Erreur TTS:", error);
+                alert("❌ Erreur de connexion: " + error.message);
+            } finally {
+                ttsBtn.disabled = false;
+                ttsBtn.textContent = "🔊 Générer la voix";
+            }
+        });
+
+        // Test de configuration au chargement
+        window.addEventListener('load', async () => {
+            console.log('✅ Application chargée - Enregistrement WAV 16kHz activé');
+        });
+    </script>
+</body>
+</html>
